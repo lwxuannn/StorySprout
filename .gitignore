@@ -1,0 +1,6 @@
+/config.txt
+/data/
+/build/
+/target/
+*.class
+
