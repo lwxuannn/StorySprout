@@ -1,0 +1,17 @@
+AI_PROVIDER=openai
+OPENAI_API_KEY=PASTE_KEY_HERE
+OPENAI_MODEL=gpt-4.1-mini
+
+# For ILMU, set AI_PROVIDER=ilmu and fill in the ILMU key below.
+ILMU_API_KEY=PASTE_KEY_HERE
+ILMU_MODEL=ilmu-glm-5.3
+
+# For Google AI Studio, set AI_PROVIDER=gemini and fill in the Gemini key below.
+GEMINI_API_KEY=PASTE_KEY_HERE
+GEMINI_MODEL=gemini-3.1-flash-lite
+# Optional backup for a temporary HTTP 503 from the primary model.
+GEMINI_FALLBACK_MODEL=gemini-3.5-flash-lite
+
+# Story and narration language, such as en, ms, or zh-CN.
+STORY_LANGUAGE=en
+
