@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f1df">
+  <title>StorySprout · Papercraft Storybook</title>
+  <link rel="stylesheet" href="/style.css?v=hide-home-tabs">
+  <script src="/app.js?v=hide-home-tabs" defer></script>
+</head>
+<body>
+  <header class="top">
+    <nav class="nav" aria-label="Main navigation">
+      <a class="brand" href="#" aria-label="StorySprout home"><span class="logo" aria-hidden="true">✿</span><span>Story<span class="brand-blue">Sprout</span></span></a>
+      <div class="tabs" id="main-tabs" hidden>
+        <a class="tab" id="home-tab" href="#home">Home</a>
+        <a class="tab" id="studio-tab" href="#studio">Draw Studio</a>
+        <a class="tab" id="shelf-tab" href="#shelf">Story Shelf</a>
+      </div>
+    </nav>
+  </header>
+  <main>
+    <section id="home" class="home" aria-labelledby="home-title">
+      <div class="home-copy">
+        <h1 id="home-title" tabindex="-1">Story<span>Sprout</span></h1>
+        <h2>Magic Air-Drawing &amp; Storybooks</h2>
+        <p>Draw in the air with your finger. Turn your drawing into a story you can read or listen to.</p>
+        <div class="home-actions">
+          <a href="#studio" class="button primary">Start air-drawing</a>
+          <button class="button quiet" id="home-example" type="button">Try an example</button>
+        </div>
+        <p id="home-status" class="status" role="status"></p>
+        <details class="how">
+          <summary>How it works</summary>
+          <ol><li>Turn on your camera.</li><li>Point with one finger and move it to draw.</li><li>Choose Make my story, then Read aloud.</li></ol>
+        </details>
+      </div>
+    </section>
+    <section id="studio" aria-labelledby="studio-title" hidden>
+      <div class="intro">
+        <h1 id="studio-title" tabindex="-1">Draw <em>a story</em></h1>
+      </div>
+      <div class="workspace">
+        <section class="card board" aria-labelledby="board-title">
+          <div class="card-head">
+            <div><h2 id="board-title">Drawing pad</h2><p id="mode-hint">Point with one finger to draw.</p></div>
+            <button id="camera" class="button secondary" type="button"><span aria-hidden="true">◉</span> Use camera</button>
+          </div>
+          <div class="pad">
+            <video id="video" autoplay muted playsinline hidden aria-hidden="true"></video>
+            <div id="placeholder" class="placeholder" aria-hidden="true"><span class="doodle">✦</span><strong>Draw anything!</strong></div>
+            <canvas id="ink" width="512" height="512" aria-label="Drawing pad. Use arrow keys to move the pen, and Enter to begin or end a stroke." tabindex="0"></canvas>
+            <!-- On-canvas controls share the same actions for webcam dwell and clicks. -->
+            <div id="canvas-tools" class="canvas-tools" role="group" aria-label="Drawing tools">
+              <button type="button" class="canvas-tool swatch" data-tool="red" data-colour="#dc2626" aria-label="red" aria-pressed="true"><span class="swatch-chip" aria-hidden="true"></span></button>
+              <button type="button" class="canvas-tool swatch" data-tool="orange" data-colour="#e97619" aria-label="orange" aria-pressed="false"><span class="swatch-chip" aria-hidden="true"></span></button>
+              <button type="button" class="canvas-tool swatch" data-tool="yellow" data-colour="#edc310" aria-label="yellow" aria-pressed="false"><span class="swatch-chip" aria-hidden="true"></span></button>
+              <button type="button" class="canvas-tool swatch" data-tool="green" data-colour="#239346" aria-label="green" aria-pressed="false"><span class="swatch-chip" aria-hidden="true"></span></button>
+              <button type="button" class="canvas-tool swatch" data-tool="blue" data-colour="#2563eb" aria-label="blue" aria-pressed="false"><span class="swatch-chip" aria-hidden="true"></span></button>
+              <button type="button" class="canvas-tool swatch" data-tool="purple" data-colour="#713fd6" aria-label="purple" aria-pressed="false"><span class="swatch-chip" aria-hidden="true"></span></button>
+              <button type="button" class="canvas-tool" data-tool="eraser" aria-label="Eraser" aria-pressed="false"><span aria-hidden="true">▱</span><small>Erase</small></button>
+              <button type="button" class="canvas-tool" data-tool="undo" aria-label="Undo"><span aria-hidden="true">↶</span><small>Undo</small></button>
+            </div>
+            <span id="pen-dot" class="pen-dot" hidden aria-hidden="true"></span>
+            <div id="story-loading" class="story-loading" role="status" hidden>
+              <div class="loading-art" aria-hidden="true"><span>✦</span><span>📖</span><span>✧</span></div>
+              <strong>Making your story…</strong>
+              <span>Your drawing is coming to life!</span>
+            </div>
+          </div>
+          <div id="camera-tools" class="camera-tools" hidden>
+            <span>Point to draw. Open your hand to stop. Hold over a tool to pick it.</span>
+          </div>
+          <div class="card-foot">
+            <button id="clear" class="button quiet" disabled>Clear drawing</button>
+            <button id="create" class="button primary" disabled><span aria-hidden="true">✦</span> Make my story</button>
+          </div>
+          <p class="status" id="status" role="status"></p>
+        </section>
+      </div>
+      <div class="studio-example"><button id="sample" class="button example-link">Try an example</button></div>
+    </section>
+    <section id="shelf" class="shelf" hidden aria-labelledby="shelf-title">
+      <div class="intro"><h1 id="shelf-title" tabindex="-1">Your <em>story shelf</em></h1><p>Choose an adventure to play again.</p></div>
+      <p id="shelf-status" role="status"></p><div id="saved" class="saved"></div>
+    </section>
+    <section id="gallery" class="gallery" aria-labelledby="gallery-title" hidden>
+      <div class="intro"><h1 id="gallery-title" tabindex="-1">Story <em>gallery</em></h1></div>
+      <article class="card gallery-card">
+        <div class="gallery-art" aria-hidden="true">🌟</div>
+        <h2>Ali’s Little Wish</h2>
+        <p>A little star wants to see a flower up close.</p>
+        <button id="gallery-example" class="button primary" type="button">Open story</button>
+        <p id="gallery-status" class="status" role="status"></p>
+      </article>
+    </section>
+  </main>
+  <footer><span aria-hidden="true">✿</span> StorySprout <span class="footer-detail">Camera video stays in your browser. Online AI receives drawing strokes as a sketch, and Read aloud sends story text.</span></footer>
+  <dialog id="player" aria-labelledby="story-title">
+    <div class="player-head"><div><p id="story-subject"></p><h2 id="story-title"></h2></div><button id="close" class="button quiet" aria-label="Close story">✕</button></div>
+    <p id="story-notice" class="story-notice" hidden></p>
+    <div class="book-spread">
+      <div class="picture-page">
+    <div id="stage" class="stage meadow" aria-hidden="true"><span class="scenery"></span><span class="scenery second"></span><span id="symbol" class="actor"></span></div>
+      </div>
+      <div class="reading-page">
+    <div class="caption-box"><p id="progress"></p><p id="caption" aria-live="polite"></p></div>
+    <section id="vocabulary" class="vocabulary" aria-label="Story words" hidden>
+        <p id="word-hint">Pick an underlined word to see what it means.</p>
+        <div id="word-details" hidden>
+          <p><strong id="selected-word"></strong> <span id="word-definition"></span></p>
+          <label for="word-language">Translate to</label>
+          <select id="word-language">
+            <option value="en">English</option>
+            <option value="ms" selected>Malay</option>
+            <option value="zh-CN">Mandarin Chinese</option>
+          </select>
+          <strong id="word-translation"></strong>
+        </div>
+        <span id="word-announcement" class="sr-only" role="status"></span>
+      </section>
+      </div>
+    </div>
+    <div class="player-actions">
+      <button id="previous" class="button secondary">Back</button>
+      <button id="speak" class="button primary">Read aloud</button>
+      <button id="next" class="button secondary">Next</button>
+    </div>
+    <p id="audio-status" class="status" role="status"></p>
+  </dialog>
+</body></html>
