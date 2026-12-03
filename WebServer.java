@@ -98,14 +98,13 @@ final class WebServer implements AutoCloseable {
         String text;
         try {
             text = Json.read(new String(input, StandardCharsets.UTF_8), "text").strip();
-            if (text.isEmpty() || text.length() > 2000) throw new IllegalArgumentException();
+            if (text.isEmpty() || text.length() > 6000) throw new IllegalArgumentException();
         } catch (IllegalArgumentException ex) {
             error(request, 400, "Choose a short story passage to read aloud.");
             return;
         }
         try {
-            String wav = new AIHelper(Main.configPath(), null).ask(text);
-            json(request, 200, "{\"mimeType\":\"audio/wav\",\"audioBase64\":" + Json.quote(wav) + "}");
+            json(request, 200, new AIHelper(Main.configPath(), null).ask(text));
         } catch (AIServiceException ex) {
             System.err.println(ex.getMessage());
             error(request, 503, "Online narration is unavailable.");
