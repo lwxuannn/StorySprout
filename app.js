@@ -43,11 +43,8 @@ let sceneIndex = 0;
 let timer = 0;
 let reading = false;
 let speechToken = 0;
-let narratorWorker = null;
 let narratorAudio = null;
 let narratorAudioUrl = null;
-let narrationId = 0;
-let preparedNarration = [];
 let narrationRequest = null;
 
 function drawingControls() {
@@ -474,7 +471,6 @@ byId("create").onclick = async () => {
   byId("story-loading").hidden = false;
   byId("sample").disabled = true;
   byId("camera").disabled = true;
-  warmNarrator();
   const scale = Math.min(1, ink.clientHeight / ink.clientWidth);
   const body = strokes.flatMap(stroke => stroke.points.map(({x, y}, i) =>
     [x, Math.round(256 + (y - 256) * scale), i === 0 ? 1 : 0].join(","))).join("\n");
@@ -526,7 +522,6 @@ function switchView() {
 async function showExample(statusId) {
   const startingView = view;
   if (busy) return;
-  warmNarrator();
   try {
     const example = await api("/api/sample");
     if (view === startingView && !busy) openStory(example);
@@ -563,7 +558,6 @@ async function loadShelf() {
 function openStory(selected, notice="") {
   cameraPending=false; stopCamera(); stopPlayback();
   story = selected; sceneIndex = 0;
-  preparedNarration = [];
   byId("story-title").lang = story.language||"en";
   byId("story-title").textContent = story.title;
   byId("story-subject").textContent = "Inspired by: " + story.subject;
@@ -589,12 +583,6 @@ function renderScene() {
   byId("previous").disabled = sceneIndex===0;
   const next = byId("next");
   next.textContent = sceneIndex === story.scenes.length - 1 ? "Quit" : "Next";
-  const current = prepareNarration(sceneIndex);
-  const pages = preparedNarration;
-  const following = sceneIndex + 1;
-  current?.promise.then(() => {
-    if (pages === preparedNarration) prepareNarration(following);
-  }).catch(() => {});
 }
 function renderCaption(text) {
   const caption = byId("caption");
@@ -651,6 +639,7 @@ function updatePlaybackButtons() {
 
 function stopPlayback() {
   clearTimeout(timer); reading = false; speechToken++;
+  window.speechSynthesis?.cancel();
   narrationRequest?.abort();
   narrationRequest = null;
   byId("audio-status").textContent = "";
@@ -660,7 +649,8 @@ function stopPlayback() {
 
 function advance() {
   if (sceneIndex===story.scenes.length-1) { stopPlayback(); return; }
-  sceneIndex++; renderScene(); runScene();
+  sceneIndex++; renderScene();
+  speakWithBrowserFallback(story.scenes[sceneIndex].caption, story.language || "en", speechToken);
 }
 
 function releaseNarratorAudio() {
@@ -668,35 +658,11 @@ function releaseNarratorAudio() {
   if (narratorAudioUrl) URL.revokeObjectURL(narratorAudioUrl); narratorAudioUrl=null;
 }
 
-function getNarratorWorker() {
-  if (!narratorWorker) narratorWorker = new Worker("/voice/story-buddy.js", {type: "module"});
-  return narratorWorker;
-}
-
-function warmNarrator() {
-  try {
-    getNarratorWorker().postMessage({warm: true});
-  } catch {
-    // Read aloud can retry if warming the worker fails.
-  }
-}
-
-function renderKidAudio(text, language, id) {
-  const worker = getNarratorWorker();
-  return new Promise((resolve,reject) => {
-    const disconnect = () => { worker.removeEventListener("message",receive); worker.removeEventListener("error",fail); };
-    const fail = () => { disconnect(); worker.terminate(); if(narratorWorker===worker)narratorWorker=null; reject(new Error("Kid narrator could not start")); };
-    const receive = ({data}) => { if(data.id!==id)return; disconnect(); if(data.failed)reject(new Error("Kid narration failed")); else resolve(data.wave); };
-    worker.addEventListener("message",receive); worker.addEventListener("error",fail);
-    worker.postMessage({text,language,id});
-  });
-}
-
 function narrationIsCurrent(token) {
   return token === speechToken && reading;
 }
 
-function playNarration(wave, token, onFailure) {
+function playNarration(wave, starts, firstScene, token, onFailure) {
   if (!narrationIsCurrent(token)) return;
   narratorAudioUrl = URL.createObjectURL(new Blob([wave], {type: "audio/wav"}));
   const audio = new Audio(narratorAudioUrl);
@@ -709,70 +675,82 @@ function playNarration(wave, token, onFailure) {
   audio.onended = () => {
     if (!narrationIsCurrent(token) || narratorAudio !== audio) return;
     releaseNarratorAudio();
-    timer = setTimeout(advance, 350);
+    stopPlayback();
+  };
+  audio.ontimeupdate = () => {
+    if (!narrationIsCurrent(token) || narratorAudio !== audio) return;
+    while (sceneIndex + 1 < firstScene + starts.length &&
+           audio.currentTime >= starts[sceneIndex - firstScene + 1]) {
+      sceneIndex++;
+      renderScene();
+    }
   };
   audio.onerror = fail;
   audio.play().then(() => {
-    if (narrationIsCurrent(token) && narratorAudio === audio) byId("audio-status").textContent = "";
+    if (narrationIsCurrent(token) && narratorAudio === audio) byId("audio-status").textContent = "Reading with an AI-generated voice.";
   }).catch(fail);
 }
 
-async function readWithStoryBuddy(token) {
+function speakWithBrowserFallback(text, language, token) {
   if (!narrationIsCurrent(token)) return;
+  const synth = window.speechSynthesis;
   const fail = () => {
     if (!narrationIsCurrent(token)) return;
     stopPlayback();
-    byId("audio-status").textContent = "The kid narrator could not play. Try Read aloud again.";
+    byId("audio-status").textContent = "Narration could not play. Try Read aloud again.";
   };
-  try {
-    const prepared = prepareNarration(sceneIndex);
-    if (!prepared.wave) byId("audio-status").textContent = "Getting the narrator ready…";
-    playNarration(prepared.wave || await prepared.promise, token, fail);
-  } catch {
-    fail();
-  }
-}
+  if (!synth) { fail(); return; }
 
-// Prepare the same local fallback ahead of time for every story.
-function prepareNarration(index) {
-  if (!story.scenes[index]) return null;
-  const pages = preparedNarration;
-  if (pages[index]) return pages[index];
-  const entry = {wave: null};
-  const text = story.scenes[index].caption;
-  const language = story.language || "en";
-  entry.promise = Promise.resolve().then(() => renderKidAudio(text, language, ++narrationId))
-    .then(wave => { entry.wave = wave; return wave; })
-    .catch(error => {
-      if (pages[index] === entry) delete pages[index];
-      throw error;
-    });
-  entry.promise.catch(() => {});
-  pages[index] = entry;
-  return entry;
+  synth.cancel();
+  const utterance = new SpeechSynthesisUtterance(text);
+  const languages = {en: "en-US", ms: "ms-MY", zh: "zh-CN"};
+  utterance.lang = languages[language.toLowerCase().split("-")[0]] || language;
+  // Browser voices do not expose gender, so only use known voices by name.
+  const base = utterance.lang.toLowerCase().split("-")[0];
+  const voices = synth.getVoices().filter(voice => voice.lang.toLowerCase().split("-")[0] === base);
+  const preferred = ["ana", "zira", "samantha", "jenny", "aria", "siti", "xiaoxiao", "huihui", "tingting", "mei-jia"];
+  utterance.voice = preferred.map(name => voices.find(voice =>
+    voice.name.toLowerCase().split(/[^a-z]+/).includes(name))
+    || voices.find(voice => name === "mei-jia" && voice.name.toLowerCase().includes(name))).find(Boolean) || null;
+  if (!utterance.voice) {
+    stopPlayback();
+    byId("audio-status").textContent = "Online narration is unavailable, and no matching woman narrator is installed. Try Read aloud again.";
+    return;
+  }
+  utterance.rate = 0.94;
+  utterance.pitch = 1.15;
+  utterance.onend = () => {
+    if (narrationIsCurrent(token)) timer = setTimeout(advance, 350);
+  };
+  utterance.onerror = fail;
+  byId("audio-status").textContent = "Reading with your device's voice.";
+  synth.speak(utterance);
 }
 
 /** Use the same online voice for examples, saved stories, and generated stories. */
-async function speakTrilingualText(text, language, token) {
+async function speakTrilingualText(firstScene, token) {
   const request = new AbortController();
   narrationRequest = request;
-  const timeout = setTimeout(() => request.abort(), 16000);
+  const timeout = setTimeout(() => request.abort(), 80000);
   byId("audio-status").textContent = "Getting the narrator ready…";
-  const fallback = () => readWithStoryBuddy(token);
+  const language = story.language || "en";
+  const scenes = story.scenes.slice(firstScene).map(scene => scene.caption);
+  const fallback = () => speakWithBrowserFallback(story.scenes[sceneIndex].caption, language, token);
   try {
     const response = await fetch("/api/speak", {
       method: "POST",
       headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({text, language}),
+      body: JSON.stringify({text: scenes.join("\f"), language}),
       signal: request.signal
     });
     if (!response.ok) throw new Error("Online narrator unavailable");
     const result = await response.json();
     if (result.mimeType !== "audio/wav" || typeof result.audioBase64 !== "string"
-        || !result.audioBase64.startsWith("UklGR")) throw new Error("Invalid audio");
+        || !result.audioBase64.startsWith("UklGR") || !Array.isArray(result.sceneStarts)
+        || result.sceneStarts.length !== scenes.length) throw new Error("Invalid audio");
     if (narrationIsCurrent(token)) {
       const wave = Uint8Array.from(atob(result.audioBase64), char => char.charCodeAt(0));
-      playNarration(wave, token, fallback);
+      playNarration(wave, result.sceneStarts, firstScene, token, fallback);
     }
   } catch {
     if (narrationIsCurrent(token)) fallback();
@@ -783,7 +761,7 @@ async function speakTrilingualText(text, language, token) {
 }
 
 function runScene() {
-  speakTrilingualText(story.scenes[sceneIndex].caption, story.language || "en", ++speechToken);
+  speakTrilingualText(sceneIndex, ++speechToken);
 }
 
 function startPlayback() {
