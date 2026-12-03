@@ -72,7 +72,7 @@ StorySprout opens on the papercraft homepage. Choose **Start air-drawing** to en
 2. Open the site in Chrome or Edge, choose **Use camera**, and allow camera access. Wait for hand tracking to start. In a well-lit room, hold one bare hand entirely in view.
 3. Extend only your index finger and move it to draw. Lift a second finger or open your hand to move without drawing. The point-to-draw interaction was inspired by [AirDraw](https://github.com/Rugmini123/AirDraw/blob/main/gesture_utils.py). For keyboard drawing, focus the pad, use the arrow keys to move the pen, and press Enter to start or end a stroke.
 4. Choose **Make my story**. With a valid key, the model returns an identified subject and a story about it. Without a key, display the fallback and continue to the **Story shelf**.
-5. Choose **Read aloud** to narrate the current and following pages. The example and AI stories both request Gemini's Leda voice through the same narration endpoint. If Gemini narration is unavailable, both use the prepared local Story Buddy voice. The illustrated stage and loading graphic respect reduced motion.
+5. Choose **Read aloud** to narrate the current and following pages. The example and AI stories both request Leda from Gemini using gemini-3.8-flash-tts. Set GEMINI_API_KEY in the environment before launching StorySprout. The narration key is independent of the story generation settings in config.txt. Java joins scene clips into one WAV with short pauses and returns the scene timings so captions advance with the audio. When Gemini narration is unavailable, the player looks for a matching browser voice. The illustrated stage and loading graphic respect reduced motion.
 6. In the console, choose **Storyteller** to make a story from a sample drawing, read by ID, or list stories. Choose **Educator** to list, read, delete with confirmation, and export a report. The educator menu is available to the local operator, and there are no user accounts. Restart and reopen the shelf to demonstrate persistence.
 
 ## Java course coverage
@@ -84,7 +84,7 @@ StorySprout opens on the papercraft homepage. Choose **Start air-drawing** to en
 | Plain arrays with separate counters | `Point[] points` and its `count` in `Drawing`; `StoredStory[] entries` and its `count` in `StoryStore` |
 | Methods and parameters | Drawing validation, rendering, story creation, history lookup, and report export |
 | File input and output | `AIHelper` reads config; `StoryStore` reloads history and writes history, logs, and reports |
-| Classes and encapsulation | 17 top-level Java types, with drawing, playback data, storage, providers, HTTP, and menu responsibilities |
+| Classes and encapsulation | 18 top-level Java types, with drawing, playback data, storage, providers, HTTP, and menu responsibilities |
 | Inheritance and polymorphism | Abstract `StoryCreator` with overridden `create` methods in `VisionStoryCreator` and `OfflineStoryCreator` |
 | Exception handling | `AIServiceException` triggers offline generation. `InvalidDrawingException` returns a helpful HTTP 400 response. The menu handles invalid choices and IDs. |
 
