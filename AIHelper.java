@@ -10,20 +10,32 @@ import java.util.Locale;
 final class AIHelper {
     private final Path config;
     private final String image;
-
+    private final String narrationVoice;
+    private final boolean preview;
     AIHelper(Path config, String image) {
+        this(config, image, "Leda", false);
+    }
+
+    AIHelper(Path config, String image, String narrationVoice, boolean preview) {
         this.config = config;
         this.image = image;
+        this.narrationVoice = narrationVoice;
+        this.preview = preview;
     }
 
     /** Sends one prompt with the rendered drawing and returns the reply text. */
     public String ask(String prompt) throws AIServiceException {
         try {
+            if (image == null) {
+                String key = System.getenv("GEMINI_API_KEY");
+                if (key == null || key.isBlank() || key.strip().equals("PASTE_KEY_HERE"))
+                    throw new AIServiceException("GEMINI_API_KEY is missing from the environment.");
+                return GeminiNarrator.speak(key.strip(), prompt, narrationVoice, preview);
+            }
             if (!Files.isRegularFile(config)) throw new AIServiceException("API key is missing.");
             String configText = Files.readString(config);
             if (configText.startsWith("\uFEFF")) configText = configText.substring(1);
             String[] settings = configText.split("\\R");
-            if (image == null) return speak(prompt, settings);
             String provider = setting(settings, "AI_PROVIDER", "openai").toLowerCase(Locale.ROOT);
             String endpoint;
             String defaultModel;
@@ -72,42 +84,6 @@ final class AIHelper {
 
     private byte[] payload(String model, String storyRequest) {
         return ("{\"model\":" + Json.quote(model) + storyRequest).getBytes(StandardCharsets.UTF_8);
-    }
-
-    /** Requests a WAV rendition of the transcript using the configured Gemini key. */
-    private String speak(String text, String[] settings) throws IOException, AIServiceException {
-        String key = setting(settings, "GEMINI_API_KEY", "");
-        if (key.isBlank() || key.equals("PASTE_KEY_HERE"))
-            throw new AIServiceException("Gemini narration is unavailable.");
-        String body = "{\"model\":\"gemini-3.8-flash-lite-tts\",\"input\":[{\"type\":\"user_input\","
-                + "\"content\":[{\"type\":\"text\",\"text\":" + Json.quote(text)
-                + ",\"annotations\":[{\"type\":\"speech_metadata\","
-                + "\"style\":\"Playful, gentle storybook reading with clear words and easy pauses.\"}]}]}],"
-                + "\"response_format\":{\"type\":\"audio\"},\"generation_config\":{\"speech_config\":[{\"voice\":\"Leda\"}]}}";
-        HttpURLConnection connection = (HttpURLConnection) URI.create(
-                "https://generativelanguage.googleapis.com/v1beta/interactions").toURL().openConnection();
-        try {
-            connection.setInstanceFollowRedirects(false);
-            connection.setRequestMethod("POST");
-            connection.setConnectTimeout(5000);
-            connection.setReadTimeout(20000);
-            connection.setRequestProperty("x-goog-api-key", key);
-            connection.setRequestProperty("Content-Type", "application/json");
-            connection.setDoOutput(true);
-            try (OutputStream out = connection.getOutputStream()) {
-                out.write(body.getBytes(StandardCharsets.UTF_8));
-            }
-            int status = connection.getResponseCode();
-            if (status != 200) throw new AIServiceException("Gemini narration returned HTTP " + status + ".");
-            try (InputStream in = connection.getInputStream()) {
-                String response = new String(in.readNBytes(8_000_001), StandardCharsets.UTF_8);
-                String audio = Json.read(response, "data");
-                if (!audio.startsWith("UklGR")) throw new AIServiceException("Gemini did not return WAV audio.");
-                return audio;
-            }
-        } finally {
-            connection.disconnect();
-        }
     }
 
     /** Sends one request. A retryable 503 returns null after closing the connection. */
