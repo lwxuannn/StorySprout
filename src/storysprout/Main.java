@@ -14,11 +14,14 @@ public final class Main {
         boolean webOnly = args.length > 0 && args[0].equals("--web");
         int port = 8080;
         try {
+            String hostedPort = System.getenv("PORT");
             if (args.length > 1) port = Integer.parseInt(args[1]);
+            else if (webOnly && hostedPort != null) port = Integer.parseInt(hostedPort);
             if (port < 0 || port > 65535) throw new IllegalArgumentException("Port must be 0–65535. Use 0 to select a free port.");
             StoryStore store = new StoryStore(Path.of("data"));
             StoryService stories = new StoryService(store, configPath());
-            try (WebServer server = new WebServer(port, stories, store)) {
+            String bindHost = webOnly && hostedPort != null ? "0.0.0.0" : "127.0.0.1";
+            try (WebServer server = new WebServer(bindHost, port, stories, store)) {
                 String url = "http://127.0.0.1:" + server.port() + "/";
                 System.out.println("StorySprout is ready at " + url);
                 if (args.length > 2 && args[2].equals("--open")) openBrowser(url);

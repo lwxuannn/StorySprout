@@ -15,10 +15,10 @@ final class WebServer implements AutoCloseable {
     private final StoryService stories;
     private final StoryStore store;
 
-    WebServer(int port, StoryService stories, StoryStore store) throws IOException {
+    WebServer(String bindHost, int port, StoryService stories, StoryStore store) throws IOException {
         this.stories = stories;
         this.store = store;
-        server = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 16);
+        server = HttpServer.create(new InetSocketAddress(bindHost, port), 16);
         server.createContext("/", this::handle);
         server.setExecutor(workers);
         server.start();
@@ -52,9 +52,7 @@ final class WebServer implements AutoCloseable {
                 } else if (method.equals("POST") && path.equals("/api/speak")) {
                     speak(request);
                 } else if (method.equals("POST") && path.equals("/api/stories")) {
-                    String origin = request.getRequestHeaders().getFirst("Origin");
-                    String host = request.getRequestHeaders().getFirst("Host");
-                    if (origin != null && !origin.equals("http://" + host)) {
+                    if (!allowedOrigin(request)) {
                         error(request, 403, "Open StorySprout directly to make a story.");
                         return;
                     }
@@ -81,11 +79,17 @@ final class WebServer implements AutoCloseable {
     }
 
     /** Reads a short same-origin transcript and returns the narrated WAV as base64. */
-    private void speak(HttpExchange request) throws IOException {
+    private boolean allowedOrigin(HttpExchange request) {
         String origin = request.getRequestHeaders().getFirst("Origin");
-        String host = request.getRequestHeaders().getFirst("Host");
+        String publicUrl = System.getenv("RENDER_EXTERNAL_URL");
+        return origin == null || (publicUrl == null
+                ? origin.equals("http://" + request.getRequestHeaders().getFirst("Host"))
+                : origin.equals(publicUrl));
+    }
+
+    private void speak(HttpExchange request) throws IOException {
         String type = request.getRequestHeaders().getFirst("Content-Type");
-        if ((origin != null && !origin.equals("http://" + host))
+        if (!allowedOrigin(request)
                 || type == null || !type.split(";", 2)[0].strip().equalsIgnoreCase("application/json")) {
             error(request, 403, "Open StorySprout directly to read aloud.");
             return;

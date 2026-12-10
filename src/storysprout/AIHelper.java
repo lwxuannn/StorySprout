@@ -32,11 +32,11 @@ final class AIHelper {
                     throw new AIServiceException("GEMINI_API_KEY is missing from the environment.");
                 return GeminiNarrator.speak(key.strip(), prompt, narrationVoice, preview);
             }
-            if (!Files.isRegularFile(config)) throw new AIServiceException("API key is missing.");
-            String configText = Files.readString(config);
+            String configText = Files.isRegularFile(config) ? Files.readString(config) : "";
             if (configText.startsWith("\uFEFF")) configText = configText.substring(1);
             String[] settings = configText.split("\\R");
-            String provider = setting(settings, "AI_PROVIDER", "openai").toLowerCase(Locale.ROOT);
+            String provider = setting(settings, "AI_PROVIDER",
+                    System.getenv().getOrDefault("AI_PROVIDER", "openai")).toLowerCase(Locale.ROOT);
             String endpoint;
             String defaultModel;
             String options;
@@ -60,7 +60,8 @@ final class AIHelper {
                 default -> throw new AIServiceException("AI_PROVIDER must be openai, ilmu, or gemini.");
             }
             String prefix = provider.toUpperCase(Locale.ROOT);
-            String key = setting(settings, prefix + "_API_KEY", "");
+            String keyName = prefix + "_API_KEY";
+            String key = setting(settings, keyName, System.getenv().getOrDefault(keyName, ""));
             String model = setting(settings, prefix + "_MODEL", defaultModel);
             if (key.isBlank() || key.equals("PASTE_KEY_HERE")) throw new AIServiceException("API key is missing.");
             String storyRequest = options
