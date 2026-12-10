@@ -2,6 +2,16 @@
 
 A local classroom web app for turning drawings into three-scene stories. The browser captures strokes and presents the story. Java validates the points, renders the sketch, calls the vision model, saves the result, and serves the web interface. The app uses text files for storage.
 
+## Live Demo
+
+[Open StorySprout Draw Studio](https://storysprout-u7hq.onrender.com/#studio)
+
+For the full experience, use a laptop or desktop with a webcam.
+Allow camera access to draw in the air, or choose **Try an example**
+to explore a story. **Read Aloud** works best on a laptop or desktop.
+
+The first visit may take about a minute if the server has been idle.
+
 ## Run locally
 
 Install a JDK version 17 or later. On Windows, extract the project and double-click **Open StorySprout.cmd** to start the server on an available port and open your default browser. Keep its command window open while using the app. If the browser does not open, use the exact address printed in the command window. To run the course menu instead, open a terminal in the project folder and run:
